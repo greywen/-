@@ -1,0 +1,255 @@
+<import name="my-footer" src="../../components/my-footer"></import>
+
+<template>
+  <!-- template里只能有一个根节点 -->
+  <div class="demo-page">
+    <div class="user-box">
+      <div class="user-img">
+        <image src="{{avatarImg}}" class=""></image>
+      </div>
+      <div class="user-name">
+        <text class="name">{{ userName }}</text>
+        <div class="btn"><text>ID：2152</text></div>
+      </div>
+      <!-- <image src="/assets/images/b0z.png" class="arrow"></image> -->
+    </div>
+    <div class="body">
+      <div class="line-box" style="margin-bottom: 30px;">
+        <div class="line-item bottom-border" onclick="goTo('user')">
+          <text class="label">用户协议</text>
+          <div class="right-box">
+            <image src="{{arrowImg}}"></image>
+          </div>
+        </div>
+        <div class="line-item bottom-border" onclick="goTo('privacy')">
+          <text class="label">隐私协议</text>
+          <div class="right-box">
+            <image src="{{arrowImg}}"></image>
+          </div>
+        </div>
+        <div class="line-item bottom-border" @click="contact">
+          <text class="label">联系客服</text>
+          <div class="right-box">
+            <!-- <text>（周一至周五9:00-18:00）</text> -->
+            <image src="{{arrowImg}}"></image>
+          </div>
+        </div>
+        <div class="line-item bottom-border" @click="openShowAds">
+          <text class="label">当前版本</text>
+          <div class="right-box">
+            <text>v{{appInfo.versionName}}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="height: 110px;"></div>
+    <my-footer tab-index="{{tabIndex}}"></my-footer>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import prompt from '@system.prompt'
+import app from '@system.app'
+import data from '../../dataSource/index.js'
+
+export default {
+  private: {
+    tabIndex: 3,
+    arrowImg: '../../assets/images/bb9.png',
+    avatarImg: '../../assets/images/akh.png',
+    tabList: [],
+    appInfo: {
+      versionName: '',
+    }
+  },
+  public: {
+    isLogin: 0,
+    userName: '游客',
+    backTimes: 0,
+    clickCount: 0,
+  },
+  onBackPress () {
+    console.info(`触发：onBackPress`)
+    // true：表示自己处理；否则默认返回上一页
+    this.backTimes = this.backTimes + 1
+    const needBack = this.backTimes <= 2
+    return needBack
+  },
+  onInit() {
+    let that = this
+    that.tabList = data.tabData
+    that.getAppInfo()
+  },
+  // 获取应用信息
+  getAppInfo: function() {
+    this.appInfo = app.getInfo()
+    console.log(this.appInfo)
+  },
+  //点击导航栏
+  toggleTab: function(index) {
+    router.replace({
+        uri: this.tabList[index].url,
+        params: {
+        }
+    })
+  },
+  contact: function() {
+    prompt.showDialog({
+      title: '温馨提示',
+      message: '请邮件联系客服，邮箱：quickservice@126.com',
+      buttons: [{text:'确定',color:'#47e352'}]
+    })
+  },
+  goTo: function(type) {
+    router.push({
+        uri: '/subPKG/agreement',
+        params: {
+          type,
+        }
+    })
+  },
+  // 开启归因
+  openShowAds: function(){
+    if (process.env.NODE_ENV === 'development') {
+      this.clickCount++
+      if (this.clickCount >= 5) {
+        this.$app.$def.global_debug = true
+        const logs = JSON.stringify(this.$app.$def)
+        prompt.showDialog({
+          title: 'debug开启,logs',
+          message: `${logs}`
+        })
+      }
+    }
+  },
+}
+</script>
+
+<style lang="less">
+@import '../../assets/styles/index.less';
+
+.demo-page {
+  .flex-box-mixins(column, space-between, center);
+  background-color: #f4f5f7;
+}
+.body {
+  flex: 1;
+  width: 100%;
+  flex-direction: column;
+}
+/* 登录后的用户信息 */
+.user-box {
+  width: 100%;
+  padding: 30px;
+  background-color: @white;
+  .user-img {
+    margin-right: 30px;
+    width: 100px;
+    height: 100px;
+    background-color: rgb(244, 183, 183);
+    border-radius: 50%;
+    image {
+      width: 100%;
+      height: 100%;
+    }
+  }
+  .user-name {
+    flex: 1;
+    .flex-box-mixins(column, space-between, flex-start);
+    padding: 10px 0;
+    .name {
+      color: #000;
+    }
+    .btn {
+      width: 22 * @size-factor;
+      justify-content: center;
+      padding: 4px 0;
+      border-radius: 20px;
+      background-color: @red;
+      text {
+        color: #fff;
+        font-size: 20px;
+      }
+    }
+  }
+  .arrow {
+    width: 40px;
+    align-self: center;
+  }
+}
+.btn-box {
+  width: 100%;
+  margin-top: 15px;
+  background-color: @white;
+  padding: 30px;
+  justify-content: space-between;
+}
+.btn-list {
+  flex-direction: column;
+  text {
+    color: #000;
+    font-size: 26px;
+  }
+  image {
+    width: 45px;
+    margin-bottom: 15px;
+    align-self: center;
+  }
+}
+.line-box {
+  width: 100%;
+  flex-direction: column;
+  margin-top: 15px;
+  background-color: #fff;
+  padding-left: 30px;
+  padding-right: 0;
+  justify-content: space-between;
+  .line-item {
+    height: 100px;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 30px;
+    border: 1px solid transparent;
+    .label {
+      font-size: 34px;
+      color: #000;
+    }
+    .right-box {
+      align-items: center;
+      text {
+        color: #adadad;
+        font-size: 32px;
+      }
+      image {
+        margin-left: 20px;
+        width: 18px;
+      }
+    }
+  }
+  .bottom-border {
+    border-bottom-color: #e6e6e6;
+  }
+}
+/* 底部导航 */
+.foot-wrap {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  height: 110px;
+  padding: 0 60px;
+  flex-direction: row;
+  justify-content: space-between;
+  border: 1px solid transparent;
+  border-top-color: #e6e6e6;
+  background-color: #f4f5f7;
+}
+.foot-box {
+  height: 110px;
+  flex-direction: column;
+  justify-content: center;
+}
+.foot-box text {
+  font-size: 30px;
+}
+</style>

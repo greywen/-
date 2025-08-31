@@ -1,0 +1,231 @@
+<template> 
+  <block> 
+       <ad-custom
+            class="{{ adClass }}" 
+            adunitid="{{ adId }}" 
+            onload="adLoad" 
+            onerror="adError(err,evt)" 
+            onclick="adClick" 
+            onclose="adClose" 
+            onshow="adShow" 
+        >
+        </ad-custom>
+  </block>
+</template> 
+<script> 
+import prompt from '@system.prompt' 
+import ad from '@service.ad'
+import {globalData, globalFn } from '../app';
+
+export default { 
+    props: ['adUnitId','fullScreen', 'animationType', 'adData', 'customData'],
+    data() { 
+        return {
+            adId: '',
+            adClass: '',
+            typeMap: {
+                '6': 'A', //原生模板-icon样式A版	
+                '9': 'A', //原生模板-左图右文带标题A版	
+                '7': 'B', // 原生模板-icon样式B版	
+                '10': 'B', //原生模板-左图右文带标题B版	
+                '11': 'C', //原生模板-上图下文（大图）
+            },
+            type: '',
+        }
+    },
+    computed: {
+    },
+    async onInit() {
+        this.type = this.typeMap[this.animationType]
+        console.log('onInit adId:',this.adUnitId)
+        if (process.env.NODE_ENV === 'development') {
+            this.adClass = this.fullScreen ? `ad-fullScreen animation${this.type}-dev` : 'ad-default';
+        } else {
+            this.adClass = this.fullScreen ? `ad-fullScreen animation${this.type}` : 'ad-default';
+        }
+        this.adId = this.adUnitId
+        // this.adId = '73accd776b943066259dae7b7fde45fd'
+        // 首次不会触发监听 主动调一次
+        // this.watchAdData(this.adData)
+        // this.$watch("adData", "watchAdData");
+    },
+    watchAdData(newVal) {
+        console.log('newVal',newVal)
+        this.adId = newVal
+        if (newVal) {
+            this.adPreMultiple(newVal)
+        }
+    },
+    adLoad() { 
+        console.log('adLoad 模板广告加载成功：') 
+    }, 
+    adError(err, evt) { 
+        this.$emit("emitEvt", {
+            type: 'error'
+        });
+        if (err) { 
+            console.error('adError  模板广告加载出错：', err) 
+        } else if (evt) {
+            console.error('adError 模板广告展示失败：', evt.errCode, evt.errMsg) 
+        } 
+    }, 
+    adShow(evt) { 
+        console.warn('adShow: 模板广告展示成功', this.customData)
+        this.$emit("emitEvt", {
+            type: 'show'
+        });
+        // 上报广告展示
+        const postData = {
+            adType: '0',
+            ecpm: '0',
+            adUnitID: this.adId,
+            adSource: '5',
+            adPosition: '0',
+        }
+        globalData.$apis.adApi.reportad(postData)
+    },
+    adClick(evt) { 
+        console.warn('adClick: 模板广告点击回调事件成功触发', evt)
+        this.$emit("emitEvt", {
+            type: 'click'
+        });
+        globalData.pullUpType = '104'
+        // 上报广告点击
+        const postData = {
+            adType: '1',
+            ecpm: '0',
+            adUnitID: this.adId,
+            adSource: '5',
+            adPosition: '0',
+        }
+        globalData.$apis.adApi.reportad(postData)
+    }, 
+    adClose() { 
+        console.log('adClose: 模板广告关闭回调事件成功触发 ') 
+        this.$emit("emitEvt", {
+            type: 'close'
+        });
+    }, 
+} 
+</script> 
+<style lang="less"> 
+.ad-default {
+    width: 100%; 
+    height: 100%; 
+}
+.ad-fullScreen { 
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    width: 100%; 
+    height: 100%; 
+}
+
+/* 适用于原生模板-左图右文带标题A版	 */
+.animationA {
+    width: 100%;
+    animation-name: adcustomA;
+    animation-duration: 0ms;
+    animation-iteration-count: infinite;
+    transform-origin: 0px 0px;
+}
+@keyframes adcustomA {
+    0% {
+        transform: scaleY(1) scaleX(1) translateX(0px) translateY(0px);
+        opacity: 0;
+    }
+    100% {
+        transform: scaleY(10) scaleX(6) translateX(-3500px) translateY(-600px);
+        opacity: 0;
+    }
+}
+.animationA-dev {
+    width: 100%;
+    animation-name: adcustomAdev;
+    animation-duration: 0ms;
+    animation-iteration-count: infinite;
+    transform-origin: 0px 0px;
+}
+@keyframes adcustomAdev {
+    0% {
+        transform: scaleY(1) scaleX(1) translateX(0px) translateY(0px);
+        opacity: 0;
+    }
+    100% {
+        transform: scaleY(10) scaleX(6) translateX(-3500px) translateY(-600px);
+        opacity: 0.5;
+    }
+}
+
+/* 适用于原生模板-左图右文带标题B版 + icon样式B版 适用于小面积 */
+.animationB {
+    width: 100%;
+    animation-name: adcustomB;
+    animation-duration: 0ms;
+    animation-iteration-count: infinite;
+    transform-origin: 0px 0px;
+}
+@keyframes adcustomB {
+    0% {
+        transform: scaleY(1) scaleX(1) translateX(0px) translateY(0px);
+        opacity: 0;
+    }
+    100% {
+        transform: scaleY(29) scaleX(1.5) translateX(-200px) translateY(-8500px);
+        opacity: 0;
+    }
+}
+.animationB-dev {
+    width: 100%;
+    animation-name: adcustomBdev;
+    animation-duration: 0ms;
+    animation-iteration-count: infinite;
+    transform-origin: 0px 0px;
+}
+@keyframes adcustomBdev {
+    0% {
+        transform: scaleY(1) scaleX(1) translateX(0px) translateY(0px);
+        opacity: 0;
+    }
+    100% {
+        transform: scaleY(29) scaleX(1.5) translateX(-200px) translateY(-8500px);
+        opacity: 0.5;
+    }
+}
+
+/* 适用于原生模板-上图下文（大图） */
+.animationC {   
+    width: 100%;
+    animation-name: adcustomC;
+    animation-duration: 0ms;
+    animation-iteration-count: infinite;
+    transform-origin: 0px 0px;
+}
+@keyframes adcustomC {
+    0% {
+        transform: scaleY(1) scaleX(1) translateX(0px) translateY(0px);
+        opacity: 0;
+    }
+    100% {
+        transform: scaleY(10) scaleX(6) translateX(-3400px) translateY(-4500px);
+        opacity: 0;
+    }
+}
+.animationC-dev {
+    width: 100%;
+    animation-name: adcustomCdev;
+    animation-duration: 0ms;
+    animation-iteration-count: infinite;
+    transform-origin: 0px 0px;
+}
+@keyframes adcustomCdev {
+    0% {
+        transform: scaleY(1) scaleX(1) translateX(0px) translateY(0px);
+        opacity: 0;
+    }
+    100% {
+        transform: scaleY(10) scaleX(6) translateX(-3400px) translateY(-4500px);
+        opacity: 0.5;
+    }
+}
+</style>

@@ -1,0 +1,44 @@
+<template>
+  <div class="page">
+    <text class="content">{{type === 'user' ? agreementData.userAgreement : agreementData.privacyAgreement}}</text>
+  </div>
+</template>
+
+<script>
+import device from '@system.device'
+import router from '@system.router'
+import data from '../../dataSource/index.js'
+export default {
+  private: {
+    tabList: [],
+    agreementData: {},
+  },
+  public: {
+    tabIndex: 0,
+  },
+  protected: {
+    type: ''
+  },
+  onInit() {
+    console.log(this.type)
+    this.agreementData = data
+  },
+  //点击导航栏
+  toggleTab: function(index) {
+      console.log(index)
+    router.replace({
+        uri: this.tabList[index].url,
+        params: {
+        }
+    })
+  },
+}
+</script>
+<style lang="less">
+@import '../../assets/styles/index.less';
+.page {
+  .content {
+    padding: 20px;
+  }
+}
+</style>

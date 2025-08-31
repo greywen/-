@@ -1,0 +1,138 @@
+<import name="my-input" src="../../components/input/index"></import>
+<import name="my-calendar" src="../../components/calendar/index"></import>
+<import name="my-button" src="../../components/button/index"></import>
+
+<template>
+  <div class="page">
+    <div class="content">
+      <!-- 失效，不知道什么原因 model双向绑定只有1100版本支持 -->
+      <!-- <my-input class="card" value="{{ phone }}" title="联系方式(选填)" @change="updateValue" placeholder="请输入您的手机号"></my-input> -->
+      <div class="card">
+        <text class="label">联系方式(选填)</text>
+        <input value="{{ phone }}" placeholder="请输入您的手机号" />
+      </div>
+      <div class="card">
+        <text class="label">反馈描述</text>
+        <textarea onchange="updateValue" placeholder="说说你遇到的问题或建议，以便我们提供更好的服务！">{{ content }}</textarea>
+      </div>
+      <div class="card">
+        <text class="label">请选择投诉原因</text>
+        <div class="reason-list">
+          <text 
+            class="{{ item.active ? 'active' : '' }} item"
+            for="(index, item) in reasonList" 
+            key="{{ item.name }}"
+             @click="chose(index)"
+          >
+            {{ item.name }}
+          </text>
+        </div>
+      </div>
+    </div>
+    <my-button type="success" @click="submit">提交投诉</my-button>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+import prompt from '@system.prompt'
+export default {
+  data: {
+    phone: '',
+    content: '',
+    value2: '',
+    time: '',
+    open: false,
+    listData: [],
+    reasonList: [
+      {
+        name: '广告太多',
+        active: false,
+      },
+      {
+        name: '无法退出',
+        active: false,
+      },
+      {
+        name: '其他',
+        active: false,
+      },
+    ]
+  },
+  onInit() {
+  },
+  // 更新反馈描述
+  updateValue: function(e) {
+    console.log(e)
+    this.content = e.text
+  },
+  chose(index) {
+    console.log(index)
+    this.reasonList[index].active = !this.reasonList[index].active
+  },
+  // 保存
+  submit: function() {
+    if (!this.content) {
+      prompt.showToast({
+        message: '请输入反馈描述'
+      })
+      return
+    }
+    prompt.showToast({ 
+      message: `提交成功，感谢您的反馈！` 
+    })
+    // router.back()
+  },
+}
+</script>
+<style lang="less">
+@import '../../assets/styles/index.less';
+.page {
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #f4f5f7;
+  /* height: 100%; */
+  .content {
+    flex-direction: column;
+    flex: 1;
+    .card {
+      display: flex;
+      flex-direction: column;
+      width: 90%;
+      margin: 20px auto 0 auto;
+      padding: 20px;
+      border-radius: 20px;
+      background-color: #ffffff;
+      .label {
+        color: #333333;
+        font-size: 30px;
+        font-weight: bold;
+        margin-bottom: 10px;
+      }
+      input {
+        font-size: 24px;
+      }
+      textarea {
+        font-size: 24px;
+      }
+      .reason-list {
+        display: flex;
+        justify-content: flex-start;
+        .item {
+          font-size: 24px;
+          line-height: 24px;
+          padding: 20px;
+          margin-right: 20px;
+          background-color: #dddddd;
+          border-radius: 10px;
+        }
+        .active {
+          background-color: #19be6b;
+          color: #ffffff;
+        }
+      }
+    }
+  }
+}
+</style>

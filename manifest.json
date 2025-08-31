@@ -1,0 +1,153 @@
+{
+  "package": "com.lztech.wealthmanager",
+  "name": "盈小助",
+  "versionName": "1.0.0",
+  "versionCode": 100,
+  "minPlatformVersion": 1070,
+  "icon": "/assets/logo.png",
+  "features": [
+    {
+      "name": "system.prompt"
+    },
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.shortcut"
+    },
+    {
+      "name": "system.fetch"
+    },
+    {
+      "name": "system.battery"
+    },
+    {
+      "name": "system.brightness"
+    },
+    {
+      "name": "system.device"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "service.ad"
+    },
+    {
+      "name": "system.volume"
+    },
+    {
+      "name": "system.audio"
+    },
+    {
+      "name": "system.package"
+    },
+    {
+      "name": "system.resident"
+    },
+    {
+      "name": "service.exchange"
+    },
+    {
+      "name": "system.image"
+    },
+    {
+      "name": "service.share",
+      "params": {
+        "appSign": "abcdefg...",
+        "qqKey": "1234567",
+        "wxKey": "wx1234",
+        "sinaKey": "1234"
+      }
+    }
+  ],
+  "permissions": [
+    {
+      "origin": "*"
+    }
+  ],
+  "config": {
+    "logLevel": "debug",
+    "designWidth": 750,
+    "background": {
+      "features": [
+        "system.request"
+      ]
+    }
+  },
+  "router": {
+    "entry": "mainPKG/jizhang",
+    "pages": {
+      "mainPKG/tools": {
+        "component": "index"
+      },
+      "subPKG/anniversary": {
+        "component": "index"
+      },
+      "subPKG/ts": {
+        "component": "index"
+      },
+      "subPKG/anniversary/add": {
+        "component": "index"
+      },
+      "subPKG/user": {
+        "component": "index"
+      },
+      "subPKG/agreement": {
+        "component": "index"
+      },
+      "mainPKG/talk": {
+        "component": "index"
+      },
+      "mainPKG/jizhang": {
+        "component": "index"
+      }
+    },
+    "widgets": {}
+  },
+  "display": {
+    "titleBar": true,
+    "titleBarBackgroundColor": "#17abe3",
+    "titleBarTextColor": "#414141",
+    "fullScreen": false,
+    "menu": false,
+    "pages": {
+      "mainPKG/tools": {
+        "titleBarText": "盈小助",
+        "titleBarBackgroundColor": "#17abe3",
+        "backgroundColor": "#DDD6F3",
+        "fullScreen": false
+      },
+      "mainPKG/jizhang": {
+        "titleBarText": "盈小助",
+        "titleBarBackgroundColor": "#17abe3",
+        "backgroundColor": "#DDD6F3",
+        "fullScreen": false
+      },
+      "subPKG/anniversary": {
+        "titleBarText": "统计"
+      },
+      "subPKG/ts": {
+        "titleBarText": "投诉反馈"
+      },
+      "subPKG/anniversary/add": {
+        "titleBarText": "添加统计"
+      },
+      "subPKG/user": {
+        "titleBarText": "我的"
+      },
+      "subPKG/agreement": {
+        "titleBarText": "协议"
+      },
+      "subPKG/lottery": {
+        "titleBarText": "",
+        "titleBarBackgroundColor": "#F13828",
+        "backgroundColor": "#F13828",
+        "fullScreen": false
+      },
+      "mainPKG/talk": {
+        "titleBarText": ""
+      }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+<import name="my-input" src="../../../components/input/index"></import>
+<import name="my-calendar" src="../../../components/calendar/index"></import>
+<import name="my-button" src="../../../components/button/index"></import>
+
+<template>
+  <div class="page">
+    <div class="content">
+      <!-- 失效，不知道什么原因 model双向绑定只有1100版本支持 -->
+      <my-input value="{{ anniversaryName }}" title="统计：" @change="updateValue" placeholder="请输入统计"></my-input>
+      <!-- <input type="text" value="{{anniversaryName}}" @change="updateValue"></input> -->
+      <my-input @click="choseTime" value="{{ time }}" title="日期：" disabled="true"></my-input>
+      <my-calendar visible="{{open}}" trip="single" onschedule="getSchedule" onschedule-close="closeSchedule"></my-calendar>
+    </div>
+    <my-button type="success" @click="submit">保存</my-button>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+import prompt from '@system.prompt'
+export default {
+  data: {
+    anniversaryName: '',
+    value2: '',
+    time: '',
+    open: false,
+    listData: []
+  },
+  onInit() {
+    const self = this
+    storage.get({
+      key: 'anniversaryListData',
+      success: function(data) {
+        console.log('handling success anniversaryListData', data)
+        const listData = data || '[]'
+        self.listData = JSON.parse(listData)
+        console.log(self.listData)
+      },
+      fail: function(data, code) {
+        console.log(`handling fail anniversaryListData data=${data}, code = ${code}`)
+      }
+    })
+  },
+  updateValue: function(e) {
+    console.log(e)
+    this.anniversaryName = e.detail.target.attr.value
+  },
+  getSchedule: function(e){
+    const timeData = JSON.parse(e.detail.data)
+    this.time = `${timeData.year}年${timeData.month}月${timeData.day}日`
+    this.open = false
+  },
+  choseTime: function() {
+    this.open = true
+  },
+  closeSchedule: function() {
+    this.open = false
+  },
+  // 保存
+  submit: function() {
+    console.log(this.anniversaryName)
+    console.log(this.value2)
+    console.log(this.time)
+    if (!this.anniversaryName) {
+      prompt.showToast({
+        message: '请输入统计'
+      })
+      return
+    }
+    if (!this.time) {
+      prompt.showToast({
+        message: '请选择日期'
+      })
+      return
+    }
+    this.listData.push({
+      anniversaryName: this.anniversaryName,
+      time: this.time,
+    })
+    console.log(this.listData)
+    storage.set({
+      key: 'anniversaryListData',
+      value: JSON.stringify(this.listData),
+      success: function(data) {
+        console.log('handling success anniversaryListData', data)
+      },
+      fail: function(data, code) {
+        console.log(`handling fail anniversaryListData, code = ${code}`)
+      }
+    })
+    router.back()
+  },
+}
+</script>
+<style lang="less">
+@import '../../../assets/styles/index.less';
+.page {
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #f4f5f7;
+  /* height: 100%; */
+  .content {
+    flex-direction: column;
+    flex: 1;
+  }
+}
+</style>

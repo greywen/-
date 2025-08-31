@@ -1,0 +1,585 @@
+<import name="my-navbar" src="../../components/navbar/index"></import>
+<import name="my-toast" src="../../components/toast/index"></import>
+<import name="my-popup" src="../../components/popup/index"></import>
+<import name="my-mask" src="../../components/mask/index"></import>
+<import name="my-footer" src="../../components/my-footer"></import>
+<import name="my-input" src="../../components/input/index"></import>
+<import name="my-button" src="../../components/button/index"></import>
+<template>
+  <div class="container">
+    <my-navbar theme="calm" title="收入" left-text=" < " ontap="click"></my-navbar>
+    <div class="input_container">
+      <block for="{{incomeTypes}}">
+        <div class="type-item" onclick="selectType($item.name)">
+          <image class="icon" src="{{$item.icon}}"></image>
+          <text class="type-name">{{$item.name}}</text>
+        </div>
+      </block>
+    </div>
+    <my-navbar theme="calm" title="支出" left-text=" < " ontap="click" style="margin-top:50px"></my-navbar>
+    <div class="input_container">
+      <block for="{{outcomeTypes}}">
+        <div class="type-item" onclick="selectType($item.name)">
+          <image class="icon" src="{{$item.icon}}"></image>
+          <text class="type-name">{{$item.name}}</text>
+        </div>
+      </block>
+    </div>
+    <!-- 弹框输入金额 -->
+    <!-- 修改遮罩层部分 -->
+    <div class="mask" show="{{showInputDialog}}" onclick="closeDialog">
+      <div class="input-section" show="{{showInputDialog}}" onclick="stopPropagation">
+        <div class="input-content">
+          <text class="selected-text">{{selectedType}}</text>
+          <input 
+            class="amount-input" 
+            type="number" 
+            placeholder="请输入金额" 
+            value="{{amount}}" 
+            onchange="updateAmount"
+          />
+          <text show="{{errorMsg}}" class="error-text">{{errorMsg}}</text>
+          <div class="buttons-row">
+            <input 
+              class="cancel-button" 
+              type="button" 
+              value="取消" 
+              onclick="cancelInput"
+            />
+            <input 
+              class="save-button" 
+              type="button" 
+              value="保存" 
+              onclick="validateAndSave"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <my-navbar theme="calm" title="记录列表" left-text=" < " ontap="click"></my-navbar>
+    <list class="records-list">
+      <list-item type="recordItem" for="{{records}}" class="{{ $idx % 2 === 0 ? 'even-row' : 'odd-row' }}">
+        <text class="record-text">{{ $item.type }}: {{ $item.amount }} (时间: {{ formatDate($item.date) }})</text>
+      </list-item>
+    </list>
+
+    <!-- 统计信息部分 -->
+    
+    <!-- 协议弹框 -->
+    <my-popup
+      id="popupCenter"
+      position="center"
+      mask-closable="{{false}}"
+      closable="{{false}}"
+    >
+      <text class="header-text" slot="header">隐私协议保护指引</text>
+      <div class="default-box" slot="default">
+        <text>
+          <span>为了更好的保障您的个人权益，在使用我们的产品前，请认真阅读：</span>
+          <a class="green" onclick="jizhang_goTo('user')">《用户协议》</a>
+          <a class="green"  onclick="jizhang_goTo('privacy')">《隐私协议》</a>
+          <span>如果您同意以上内容，请点击"同意"，开始使用我们的产品和服务!</span>
+        </text>
+      </div>
+      <div slot="footer">
+        <div class="home-footer-box">
+          <text class="home-btn home-btn-cancel" @click="jizhang_back">拒绝</text>
+          <text class="home-btn home-btn-confirm" @click="jizhang_confirm">同意开始</text>
+        </div>
+      </div>
+    </my-popup>
+    <my-toast></my-toast>
+    
+    <!-- 人工投诉 -->
+    <my-popup 
+      id="reportPopup"
+      position="center"
+      title="我要举报"
+      content="快应用人工投诉"
+      closable="{{true}}"
+    >
+      <my-input value="{{ reportDes }}" title="举报描述" autofocus="false" placeholder="请输入要举报的内容"></my-input>
+      <my-input value="{{ phone }}" type="number" @change="jizhang_updateValue" title="联系电话" placeholder="请输入手机号" maxlength="{{11}}"></my-input>
+      <my-button type="success" ontap="jizhang_reportConfirm">确定</my-button>
+    </my-popup>
+    <text class="report-box" @click="jizhang_reportShow">投诉举报</text>
+    
+    <!-- 底部tab -->
+    <my-footer tab-index="{{navigationTabIndex}}"></my-footer>
+  </div>
+</template>
+
+<style>
+  .container {
+    flex-direction: column;
+    align-items: center;
+    padding: 0px;
+    background-color: #f5f5f5; /* 浅灰背景 */
+  }
+  .input_container {
+    flex-direction: row;   /* 横向排列 */
+    flex-wrap: wrap;       /* 自动换行 */
+    justify-content: flex-start; /* 从左到右排 */
+    padding: 10px 0px;
+    width: 100%;
+  }
+  .title {
+    font-size: 36px; /* 增大标题 */
+    font-weight: bold;
+    color: #007dff;
+    margin-bottom: 30px; /* 增加间距 */
+    text-shadow: 1px 1px 2px #ccc;
+  }
+  .types-list {
+    width: 95%; /* 接近全宽 */
+    margin-bottom: 30px; /* 增加间距 */
+  }
+  .type-item {
+    width: 25%;
+    flex-direction: row;
+    align-items: center;
+    background-color: white;
+    border-radius: 12px;
+    padding: 5px;
+    min-height: 80px;
+  }
+  .icon {
+    width: 60px; /* 增大图标 */
+    height: 60px;
+    margin-right: 20px; /* 增加间距 */
+  }
+  .type-name {
+    font-size: 24px; /* 增大字体 */
+    color: #333;
+  }
+  .input-section {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background-color: white;
+  padding: 30px 20px;
+  border-radius: 24px 24px 0 0;  
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.1);
+  z-index: 100;
+}
+
+.input-content {
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 20px;
+}
+
+.selected-text {
+  font-size: 22px;
+  color: #333;
+  margin-bottom: 20px;
+  text-align: center;
+  font-weight: bold;
+}
+
+  .amount-input {
+    width: 100%;
+    height: 60px;
+    border: 2px solid #e8e8e8;
+    border-radius: 16px;
+    padding: 0 20px;
+    margin-bottom: 25px;
+    font-size: 24px;
+    color: #333;
+    background-color: #f8f8f8;
+  }
+  .input-section {
+    position: fixed; /* 悬浮定位 */
+    bottom: 0;
+    left: 0;
+    width: 100%; /* 全宽 */
+    background-color: white;
+    padding: 20px;
+    border-radius: 12px; /* 上圆角 */
+    box-shadow: 0 -3px 10px rgba(0,0,0,0.15); /* 上方阴影 */
+    z-index: 100; /* 置顶 */
+  }
+.buttons-row {
+  flex-direction: row;
+  justify-content: space-between;
+  margin-top: 15px;
+}
+.cancel-button {
+  width: 45%;
+  height: 56px;
+  background-color: #f5f5f5;
+  border-radius: 16px;
+  color: #666;
+  font-size: 20px;
+  font-weight: 500;
+  border: none;
+}
+
+.save-button {
+  width: 45%;
+  height: 56px;
+  background-color: #007dff; /* 移除 linear-gradient，快应用不支持 */
+  border-radius: 16px;
+  color: white;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+  .records-title {
+    font-size: 28px; /* 增大 */
+    font-weight: bold;
+    color: #007dff;
+    margin-top: 30px;
+    margin-bottom: 15px;
+  }
+  .records-list {
+    width: 95%; /* 接近全宽 */
+  }
+  .even-row, .odd-row {
+    border-bottom: 1px solid #eee; /* 添加分隔线，提高可读性 */
+  }
+  .even-row {
+    background-color: #f9f9f9;
+  }
+  .odd-row {
+    background-color: white;
+  }
+  .record-text {
+    font-size: 18px; /* 增大字体 */
+    color: #444;
+    padding: 15px 20px; /* 增大内间距 */
+    min-height: 60px; /* 最小高度 */
+    text-align: center; /* 文本水平居中 */
+    display: flex; /* 使用flexbox布局 */
+    align-items: center; /* 垂直居中 */
+    justify-content: center; /* 水平居中 */
+  }
+  
+  /* 协议弹框样式 */
+.error-text {
+  color: #ff4d4f;
+  font-size: 16px;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+/* 修改遮罩层样式 */
+.mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  align-items: flex-end; /* 快应用特有的布局方式 */
+}
+
+/* 修改弹框样式 */
+.input-section {
+  width: 100%;
+  background-color: white;
+  border-radius: 24px 24px 0 0;  
+  padding: 30px 20px;
+}
+
+/* 移除不支持的样式属性 */
+.save-button {
+  width: 45%;
+  height: 56px;
+  background-color: #007dff; /* 移除 linear-gradient，快应用不支持 */
+  border-radius: 16px;
+  color: white;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+/* 协议弹框样式 */
+.header-text {
+  width: 100%;
+  text-align: center;
+  font-size: 36px;
+  font-weight: bold;
+}
+
+.default-box {
+  padding: 20px;
+}
+
+.default-box span {
+  color: #999;
+}
+
+.default-box .green {
+  color: #47e352;
+}
+
+.home-footer-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.home-btn {
+  width: 200px;
+  height: 58px;
+  border-radius: 48px;
+  text-align: center;
+}
+
+.home-btn-cancel {
+  background-color: rgb(226, 225, 225);
+  color: #333;
+}
+
+.home-btn-confirm {
+  background-color: #47e352;
+  color: #ffffff;
+}
+
+/* 投诉举报样式 */
+.report-box {
+  position: absolute;
+  bottom: 300px;
+  right: 0;
+  width: 40px;
+  color: #333;
+  font-size: 18px;
+  text-align: center;
+  height: 80px;
+  border-radius: 10px;
+  background-color: #e6da32;
+}
+</style>
+
+<script>
+  import storage from '@system.storage';
+  import router from '@system.router';
+  import prompt from '@system.prompt';
+
+  export default {
+    data: {
+      incomeTypes: [
+        { name: '薪资', icon: '/assets/income/salary-icon.png' },
+        { name: '奖金', icon: '/assets/income/bonus.png' },
+        { name: '投资', icon: '/assets/income/Investment.png' },
+        { name: '其他', icon: '/assets/income/money_bag_fill.png' }
+      ],
+      outcomeTypes: [
+        { name: '餐饮', icon: '/assets/outcome/food.png' },
+        { name: '住房', icon: '/assets/outcome/house.png' },
+        { name: '水电', icon: '/assets/outcome/menu_utilities.png' },
+        { name: '交通', icon: '/assets/outcome/car.png' },
+        { name: '医疗', icon: '/assets/outcome/healthcare.png' },
+        { name: '教育', icon: '/assets/outcome/education.png' },
+        { name: '购物', icon: '/assets/outcome/shopping.png' },
+        { name: '服饰', icon: '/assets/outcome/clothing.png' },
+        { name: '娱乐', icon: '/assets/outcome/entertainment.png' },
+        { name: '旅游', icon: '/assets/outcome/travel.png' },
+        { name: '通讯', icon: '/assets/outcome/communication.png' },
+        { name: '保险', icon: '/assets/outcome/insurance-fill.png' },
+        { name: '送礼', icon: '/assets/outcome/gift.png' },
+        { name: '其他', icon: '/assets/outcome/money-bag.png' }
+      ],
+      selectedType: '',
+      amount: '',
+      records: [],
+      showInputDialog: false,  // 控制弹框显示
+      errorMsg: '',           // 错误信息
+      
+      // 新增的协议弹框相关数据
+      navigationTabIndex: 0, // 记账页面的tab索引
+      privacyAgreementFlag: '1', //是否同意过协议1-不同意 2-同意
+      phone: '', // 投诉手机号
+      reportDes: '', // 投诉的内容
+    },
+    onInit() {
+      this.loadRecords();
+    },
+    onShow() {
+      console.log('jizhang页面 出现了')
+      try {
+        this.jizhang_agreementDia()
+      } catch (error) {
+        console.error('onshow函数报错', error)
+      }
+    },
+    selectType(type) {
+      this.selectedType = type;
+      this.amount = '';
+      this.errorMsg = '';
+      this.showInputDialog = true;  // 显示弹框
+    },
+    updateAmount(e) {
+      this.amount = e.value;
+      this.errorMsg = '';  // 清除错误信息
+    },
+    validateAmount() {
+      if (!this.amount) {
+        this.errorMsg = '请输入金额';
+        return false;
+      }
+      
+      const amount = Number(this.amount);
+      if (isNaN(amount)) {
+        this.errorMsg = '请输入有效的数字';
+        return false;
+      }
+      
+      if (amount <= 0) {
+        this.errorMsg = '金额必须大于0';
+        return false;
+      }
+      
+      if (amount > 999999999) {
+        this.errorMsg = '金额超出限制';
+        return false;
+      }
+      
+      return true;
+    },
+    validateAndSave() {
+      if (this.validateAmount()) {
+        this.saveRecord();
+        this.closeDialog();
+      }
+    },
+    closeDialog() {
+      this.showInputDialog = false;
+      this.selectedType = '';
+      this.amount = '';
+      this.errorMsg = '';
+    },
+    cancelInput() {
+      this.closeDialog();
+    },
+    saveRecord() {
+      const now = new Date();
+      const record = {
+        type: this.selectedType,
+        amount: Number(this.amount),
+        date: now.getTime(), // 恢复存储时间戳
+        recordType: this.incomeTypes.some(t => t.name === this.selectedType) ? 'income' : 'expense'
+      };
+      
+      this.records.push(record);
+      
+      storage.set({
+        key: 'incomeRecords',
+        value: JSON.stringify(this.records),
+        success: () => {
+          console.log('保存成功');
+          this.closeDialog(); // 直接调用 closeDialog
+        },
+        fail: (data, code) => {
+          console.log('保存失败', code);
+          this.errorMsg = '保存失败，请重试';
+        }
+      });
+    },
+    loadRecords() {
+      storage.get({
+        key: 'incomeRecords',
+        success: (data) => {
+          if (data) {
+            this.records = JSON.parse(data);
+            // this.updateStatistics(); // This line is removed
+          }
+        },
+        fail: (data, code) => {
+          console.log('加载失败', code);
+        }
+      });
+    },
+    stopPropagation(e) {
+      e && e.stopPropagation && e.stopPropagation();
+    },
+    
+    // 协议弹框相关方法
+    jizhang_agreementDia: function() {
+      console.log('invoke jizhang_agreementDia')
+      let that = this
+      storage.get({
+        key: 'privacyAgreementFlag',
+        success: function(data) {
+          console.log('handling success privacyAgreementFlag', data)
+          that.privacyAgreementFlag = data || '1'
+          console.log(that.privacyAgreementFlag)
+          if (that.privacyAgreementFlag !== '2') {
+            that.$child('popupCenter').show()
+          }
+        },
+        fail: function(data, code) {
+          console.log(`handling fail privacyAgreementFlag data=${data}, code = ${code}`)
+        }
+      })
+    },
+    
+    // 同意协议
+    jizhang_confirm: function() {
+      let that = this
+      storage.set({
+        key: 'privacyAgreementFlag',
+        value: '2',
+        success: function(data) {
+          console.log('handling success privacyAgreementFlag', data)
+          that.$child('popupCenter').hide()
+        },
+        fail: function(data, code) {
+          console.log(`handling fail, code = ${code}`)
+        }
+      })
+    },
+    
+    // 拒绝协议
+    jizhang_back() {
+      router.back()
+    },
+    
+    // 跳转协议页面
+    jizhang_goTo: function(type) {
+      router.push({
+          uri: '/subPKG/agreement',
+          params: {
+            type,
+          }
+      })
+    },
+    
+    // 投诉举报相关方法
+    jizhang_reportConfirm(evt) {
+      if (this.phone.length !== 11) {
+        prompt.showToast({
+          message: '请输入正确的手机号！'
+        })
+        return
+      }
+      this.$child('reportPopup').hide()
+      this.$app.$def.reportFlag = true
+    },
+    
+    jizhang_reportShow(evt) {
+      this.$child('reportPopup').show()
+      evt && evt.stopPropagation()
+    },
+    
+    jizhang_updateValue: function(e) {
+      this.phone = e.detail.target.attr.value
+    },
+    
+    // 格式化日期显示
+    formatDate(timestamp) {
+      if (typeof timestamp === 'number') {
+        const date = new Date(timestamp);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+      return timestamp; // 如果不是时间戳，则直接返回
+    }
+  }
+</script>

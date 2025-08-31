@@ -1,0 +1,338 @@
+<import name="my-footer" src="../../components/my-footer"></import>
+<import name="my-navbar" src="../../components/navbar/index"></import>
+
+<template>
+  <div class="page">
+    <!-- 统计信息部分 -->
+    <div class="header-section">
+      <my-navbar theme="calm" title="统计信息" left-text=" < " ontap="click"></my-navbar>
+    </div>
+    
+    <div class="statistics-container">
+      <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <text class="stat-title">今日统计</text>
+        <div class="stat-content">
+          <div class="stat-item">
+            <text class="stat-label">收入</text>
+            <text class="stat-income">¥{{statistics.day.income}}</text>
+          </div>
+          <div class="stat-item">
+            <text class="stat-label">支出</text>
+            <text class="stat-expense">¥{{statistics.day.expense}}</text>
+          </div>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">📈</div>
+        <text class="stat-title">本月统计</text>
+        <div class="stat-content">
+          <div class="stat-item">
+            <text class="stat-label">收入</text>
+            <text class="stat-income">¥{{statistics.month.income}}</text>
+          </div>
+          <div class="stat-item">
+            <text class="stat-label">支出</text>
+            <text class="stat-expense">¥{{statistics.month.expense}}</text>
+          </div>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">🎯</div>
+        <text class="stat-title">今年统计</text>
+        <div class="stat-content">
+          <div class="stat-item">
+            <text class="stat-label">收入</text>
+            <text class="stat-income">¥{{statistics.year.income}}</text>
+          </div>
+          <div class="stat-item">
+            <text class="stat-label">支出</text>
+            <text class="stat-expense">¥{{statistics.year.expense}}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 底部menu -->
+    <my-footer tab-index="{{tabIndex}}"></my-footer>
+  </div>
+</template>
+
+<script>
+import storage from '@system.storage'
+export default {
+  private: {
+    tabIndex: 1,
+    records: [],
+    statistics: {
+      year: {
+        income: 0,
+        expense: 0
+      },
+      month: {
+        income: 0,
+        expense: 0
+      },
+      day: {
+        income: 0,
+        expense: 0
+      }
+    },
+  },
+  public: {
+    scrollpage: false,
+  },
+  protected: {
+    type: ''
+  },
+  onInit() {
+    console.error('onInit')
+  },
+  onShow() {
+    console.error('onShow')
+    this.loadRecords()
+  },
+  onRefresh(query) {
+    // launchMode 为 singleTask 时，重新打开页面时携带的参数不会自动更新到页面 this 对象上
+    // 需要在此处从 query 中拿到并手动更新
+    console.log('page refreshed!!!')
+  },
+  
+  // 统计信息相关方法
+  updateStatistics() {
+    const now = new Date();
+    // Reset statistics
+    this.statistics = {
+      year: { income: 0, expense: 0 },
+      month: { income: 0, expense: 0 },
+      day: { income: 0, expense: 0 }
+    };
+
+    this.records.forEach(record => {
+      const recordDate = new Date(record.date); // 使用时间戳创建日期对象
+      const amount = Number(record.amount);
+      
+      // Year statistics
+      if (recordDate.getFullYear() === now.getFullYear()) {
+        this.statistics.year[record.recordType] += amount;
+      }
+      
+      // Month statistics
+      if (recordDate.getFullYear() === now.getFullYear() && 
+          recordDate.getMonth() === now.getMonth()) {
+        this.statistics.month[record.recordType] += amount;
+      }
+      
+      // Day statistics
+      if (recordDate.getFullYear() === now.getFullYear() && 
+          recordDate.getMonth() === now.getMonth() &&
+          recordDate.getDate() === now.getDate()) {
+        this.statistics.day[record.recordType] += amount;
+      }
+    });
+
+    // Save statistics
+    storage.set({
+      key: 'statistics',
+      value: JSON.stringify(this.statistics)
+    });
+  },
+  
+  loadRecords() {
+    storage.get({
+      key: 'incomeRecords',
+      success: (data) => {
+        if (data) {
+          this.records = JSON.parse(data);
+          this.updateStatistics();
+        }
+      },
+      fail: (data, code) => {
+        console.log('加载失败', code);
+      }
+    });
+  }
+}
+</script>
+<style lang="less">
+@import '../../assets/styles/index.less';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 头部区域 */
+.header-section {
+  flex-shrink: 0;
+  width: 100%;
+  padding: 0;
+  align-items: center;
+  position: relative;
+  z-index: 10;
+}
+
+/* 统计信息容器 */
+.statistics-container {
+  flex: 1;
+  width: 100%;
+  padding: 20px;
+  flex-direction: column;
+  align-items: center;
+  gap: 25px;
+  position: relative;
+  z-index: 10;
+  margin-bottom: 30px;
+}
+
+/* 统计卡片 */
+.stat-card {
+  width: 100%;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-radius: 25px;
+  padding: 35px 30px;
+  box-shadow: 
+    0 8px 25px rgba(0,0,0,0.08),
+    0 4px 10px rgba(0,0,0,0.04);
+  border: 1px solid #e9ecef;
+  align-items: center;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  position: relative;
+  overflow: hidden;
+  
+  /* 卡片装饰 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #007bff, #6610f2, #6f42c1);
+    border-radius: 25px 25px 0 0;
+  }
+  
+  &:active {
+    transform: translateY(-3px) scale(1.01);
+    box-shadow: 
+      0 15px 35px rgba(0,0,0,0.12),
+      0 8px 15px rgba(0,0,0,0.08);
+  }
+  
+  /* 卡片悬停效果 */
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 
+      0 12px 30px rgba(0,0,0,0.1),
+      0 6px 12px rgba(0,0,0,0.06);
+  }
+}
+
+/* 统计图标 */
+.stat-icon {
+  font-size: 56px;
+  margin-bottom: 20px;
+  text-align: center;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+  animation: bounce 2s ease-in-out infinite;
+}
+
+/* 统计标题 */
+.stat-title {
+  font-size: 32px;
+  color: #2c3e50;
+  font-weight: 700;
+  margin-bottom: 25px;
+  text-align: center;
+  letter-spacing: 1.5px;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  position: relative;
+  
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 2px;
+    background: linear-gradient(90deg, #007bff, #6610f2);
+    border-radius: 1px;
+  }
+}
+
+/* 统计内容 */
+.stat-content {
+  flex-direction: row;
+  justify-content: space-between;
+  width: 100%;
+  gap: 25px;
+}
+
+/* 统计项 */
+.stat-item {
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  padding: 20px 15px;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #dee2e6;
+  box-shadow: 
+    0 2px 8px rgba(0,0,0,0.04),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+  transition: all 0.3s ease;
+  
+  &:active {
+    transform: scale(0.98);
+    background: #f8f9fa;
+  }
+}
+
+/* 统计标签 */
+.stat-label {
+  font-size: 20px;
+  color: #6c757d;
+  margin-bottom: 10px;
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+
+/* 收入金额 */
+.stat-income {
+  font-size: 28px;
+  color: #28a745;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(40,167,69,0.1);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* 支出金额 */
+.stat-expense {
+  font-size: 28px;
+  color: #dc3545;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(220,53,69,0.1);
+  animation: pulse 2s ease-in-out infinite 1s;
+}
+
+/* 动画定义 */
+@keyframes bounce {
+  0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-10px); }
+  60% { transform: translateY(-5px); }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+</style>

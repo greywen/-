@@ -1,0 +1,942 @@
+<import name="my-toast" src="../../components/toast/index"></import>
+<import name="my-popup" src="../../components/popup/index"></import>
+<import name="my-mask" src="../../components/mask/index"></import>
+<import name="my-footer" src="../../components/my-footer"></import>
+<import name="my-input" src="../../components/input/index"></import>
+<import name="my-button" src="../../components/button/index"></import>
+
+<template>
+  <stack id="stackEle">
+    <div class="page">
+      <web id="web" src="https://www.hklzac.com/static/wealth_manager/html/wealth_tools.html" 
+      trustedurl="https://www.hklzac.com/"
+      class="content" 
+      style="paddingTop: {{pageMode?'60px':'0'}};">
+      </web>
+      <div show="{{isTalking}}" class="tips_bg">
+        <text class="tips_text">{{tipsStr}}</text>
+      </div>
+      <!-- 人工投诉 -->
+      <my-popup 
+        id="reportPopup"
+        position="center"
+        title="我要举报"
+        content="快应用人工投诉"
+        closable="{{true}}"
+      >
+        <my-input value="{{ reportDes }}" title="举报描述" autofocus="false" placeholder="请输入要举报的内容"></my-input>
+        <my-input value="{{ phone }}" type="number" @change="home_updateValue" title="联系电话" placeholder="请输入手机号" maxlength="{{11}}"></my-input>
+        <my-button type="success" ontap="home_reportConfirm">确定</my-button>
+      </my-popup>
+      <text class="report-box" @click="home_reportShow">投诉举报</text>
+      <!-- 底部tab -->
+      <my-footer tab-index="{{navigationTabIndex}}"></my-footer>
+    </div>
+  </stack>
+</template>
+
+<script>
+import device from '@system.device'
+import router from '@system.router'
+import prompt from '@system.prompt'
+import storage from '@system.storage'
+import mockData from '../../dataSource/index.js'
+import utils from '../../helper/utils.js';
+import audio from '@system.audio';
+import app from '@system.app'
+import image from '@system.image'
+import {globalData, globalFn } from '../../app';
+
+export default {
+  private: {
+    navigationTabs: [],
+    isTalking: false,
+    tipsStr: 'token请求中...',
+    botId: '7533920757253292082'
+  },
+  public: {
+    navigationTabIndex: 2,
+    privacyAgreementFlag: '1', //是否同意过协议1-不同意 2-同意
+    deviceProfile: {
+      brand: '', // 品牌
+      model: '',//设备型号
+      osType: '',//操作系统名称
+      vendorOsName: '',//手机厂商系统的名称，如 ColorOS
+      language: '',//系统语言
+    },
+    forecastList: [],
+    todayWeatherInfo: {
+      dayweather: '',
+      nightweather: '',
+      daytemp: '',
+      nighttemp: '',
+      daywind: '',
+      nightwind: '',
+      daypower: '',
+      nightpower: '',
+    },
+    timeoutId: null,
+    location: '../../assets/weather/qing.png',
+    weatherIcon: {
+      '晴':  require('../../assets/weather/qing.png'),
+      '沙':  require('../../assets/weather/sha.png'),
+      '雾':  require('../../assets/weather/wu.png'),
+      '雪':  require('../../assets/weather/xue.png'),
+      '阴':  require('../../assets/weather/yin.png'),
+      '雨':  require('../../assets/weather/yu.png'),
+      '云':  require('../../assets/weather/yun.png'),
+    },
+    cityName: '杭州市',
+    adcode: '330100',
+    ip: '',
+    clickCount: 0,
+
+    customNativeIds: [
+      {price: 80, adUnitId: '73accd776b943066259dae7b7fde45fd'},// icon样式B版
+      // {price: 80, adUnitId: '822637c4c45d44f3178e81e80ba34f2f'},// icon样式A版
+    ], // 全部的广告id数据
+    preAdList: [], // 预加载好的广告库，预加载后成功的添加进去，使用完的去掉
+    customNativeId: '', // 弹窗里的广告位
+    customNativeId1: '',
+    customNativeId2: '',
+    customNativeId3: '',
+    customNativeId4: '',
+    customNativeId5: '',
+    phone: '', // 投诉手机号
+    reportDes: '', // 投诉的内容
+    key: '654bda3dfa70cbe401a03ac6768f4aaa', // 高德key
+    channelHome: '', // 事件名称
+    popupShow: false, // 广告弹框是否显示
+    popupShowCounts: 0, // 弹框已经展示的次数
+    pageMode: false, // 页面模式，true-广告模式 false-正常页面模式
+    popupData: {},
+    imgindex: 2,
+    adSlots: [],// 加载后的广告组
+    isAdSlotsGroupVisible: false, // 展示广告组
+    BackPressTimer: null, // 返回的定时器
+    refreshTimer: null,
+    ADStartEnd: false, // 弹框配置额度用完了
+    isDevelopment: false,
+    isErroring: false, // 此次加载广告是否全部失败
+    isHideing: false, // 应用状态是否在后台
+    showBg: true
+  },
+  computed: {
+  },
+  async onInit() {
+    console.info("page onInit", process.env.NODE_ENV);
+    this.navigationTabs = mockData.tabData
+  },
+  async onReady(options) {
+    console.info("page onReady", process.env.NODE_ENV);
+  },
+  async onShow() {
+    console.log('home页面 出现了')
+    this.isHideing = false
+    if(!globalData.deviceProfile.oaid) {
+      await globalFn.getOaid()
+    }
+    if(!globalData.deviceProfile.androidid) {
+      await globalFn.getAndroidId()
+    }
+    if (!globalData.deviceProfile.installFlag) {
+      const {result, reason} = await globalData.$utils.pagHasInstalled()
+      console.log('安装检测',result, reason)
+      globalData.deviceProfile.installFlag = result
+    }
+    // this.home_getToken()
+    try {
+      this.home_agreementDia()
+    } catch (error) {
+      console.error('onshow函数报错', error)
+    }
+
+    // 在这里请求接口，确定showAd的值
+    if (process.env.NODE_ENV === 'development') {
+      this.isDevelopment = true
+    }
+  },
+  // 页面
+  onHide() {
+    console.log('home页面隐藏了')
+    this.isHideing = true
+    // this.$page.exitFullscreen() // 退出全屏
+    // this.$page.finish()
+    this.customNativeId = ''
+    this.refreshTimer && clearInterval(this.refreshTimer)
+  },
+  onDestroy() {
+    console.error('home onDestroy')
+    this.channelHome && this.channelHome.close()
+    this.refreshTimer && clearInterval(this.refreshTimer)
+    this.BackPressTimer && clearTimeout(this.BackPressTimer)
+  },
+  // 返回时
+  onBackPress() {
+    console.info(`click onBackPress`)
+    globalData.pullUpType = '100'
+    // true：表示自己处理；否则默认返回上一页
+    this.BackPressTimer && clearTimeout(this.BackPressTimer)
+    globalData.LeftSwipeExitTimes++
+    const showAd = globalData.LeftSwipeExitTimes <= globalData.configInfo.LeftSwipeExitTimes
+    // if (showAd) {
+    //   this.BackPressTimer = setTimeout(() => {
+    //     this.ADStartEnd ? this.ADStartEndShowDiaIma() : this.showDiaIma(false, true)
+    //   }, 100);
+    // }
+    return showAd
+  },
+  home_menuClick() {
+    if (this.isErroring) {
+      this.showDiaIma(false, true)
+      this.isErroring = false
+      return
+    }
+    globalData.pullUpType = '102'
+    globalData.CapsuleExitTimes++
+    const showAd = globalData.CapsuleExitTimes <= globalData.configInfo.CapsuleExitTimes
+    if (showAd) {
+      this.ADStartEnd ? this.ADStartEndShowDiaIma() : this.showDiaIma(false, true)
+    } else {
+      // 允许退出
+      // this.back()
+    }
+  },
+  home_tabClick() {
+    globalData.pullUpType = '103'
+    globalData.NavigationADLimit++
+    const showAd = globalData.NavigationADLimit <= globalData.configInfo.NavigationADLimit
+    if (showAd) {
+      this.ADStartEnd ? this.ADStartEndShowDiaIma() : this.showDiaIma(false, true)
+    } else {
+      // 允许退出
+      this.back()
+    }
+  },
+
+  // 切换弹框的显示隐藏
+  home_taggleDiaglo(flag) {
+    this.popupShow = flag
+    const maskRef = this.$child('mask')
+    if (flag) {
+      // const index = this.popupShowCounts % 5 // 0 1 2 3 4 0
+      // this.popupData = mockData.popupMockData[index]
+      globalData.ADStartTimes++
+      maskRef.show()
+    } else {
+      // this.customNativeId = ''
+      maskRef.hide()
+    }
+  },
+   async home_getToken() {
+    try {
+      this.isTalking = true
+      const timestamp = Date.now().toString();
+      const sessionName = globalData.deviceProfile.androidid
+      const signature = await globalData.$utils.generateHMAC(timestamp, 'hklzac@2025&HKLZAC')
+      console.log('home_getToken signature', signature, 'data', timestamp, 'session', sessionName)
+      const token = await globalData.$apis.tokenApi.getToken({
+        data: timestamp,
+        session: sessionName,
+        sig: signature
+      })
+      globalData.accessToken = token.token.access_token
+      console.log('home_getToken', globalData.accessToken)
+      this.isTalking = false
+      const msgStr = JSON.stringify({token:globalData.accessToken,botid:this.botId})
+      this.$element('web').postMessage({message: msgStr})
+    } catch (error) {
+      console.log(error)
+    }
+  },
+  // 弹框额度用完 及时加载的模式
+  async home_ADStartEndShowDiaIma() {
+    console.log('弹出 弹框ADStartEndShowDiaIma')
+    if( this.isHideing ) {
+      return
+    }
+    if (globalData.ErrorLimit >= globalData.configInfo.ErrorLimit) {
+      return
+    }
+    this.refreshTimer && clearInterval(this.refreshTimer)
+    // 重新加载广告配置
+    try {
+      const res = await globalData.$apis.adApi.getPlan()
+      globalData.configInfo.AdUnit = res.data.AdUnit
+    } catch (error) {
+      console.error('ADStartEndShowDiaIma getPlan error', error)
+    }
+    this.isAdSlotsGroupVisible = false
+    this.adSlots = []
+    // 加载广告
+    Promise.all([
+      global.$utils.nativeAdPreMultiple(globalFn.clearAdunit(3), 'custom'),// 广告位1，依次排下去
+      global.$utils.nativeAdPreMultiple(globalFn.clearAdunit(1), 'custom'),
+      global.$utils.nativeAdPreMultiple(globalFn.clearAdunit(0), 'custom'),
+      global.$utils.nativeAdPreMultiple(globalFn.clearAdunit(2), 'custom'),
+      global.$utils.nativeAdPreMultiple(globalFn.clearAdunit(4), 'custom'),
+    ]).then(values => {
+      console.log('values', values)
+      const adUnit = globalData.configInfo.AdUnit
+      this.adSlots = values.map((adUintID) => {
+        const adData = adUnit.find(item => item.adUintID === adUintID)
+        return {
+          ...adData,
+        }
+      })
+      console.warn('adUnit', this.adSlots)
+      this.isAdSlotsGroupVisible = this.adSlots.some(item => item.adUintID)
+      if (values.every(item => item === '')) {
+        // 全部加载失败
+        this.loadErrorFn()
+      } else {
+        // 至少有一个加载成功
+        this.imgindex = 1
+        // 显示弹框
+        this.home_taggleDiaglo(true)
+      }
+    }).catch((e) => {
+      console.log(e)
+    })
+  },
+  // 广告全部加载失败回调
+  home_loadErrorFn() {
+    globalData.ErrorLimit ++
+    this.isErroring = true
+    if (globalData.ErrorLimit >= globalData.configInfo.ErrorLimit) {
+      this.endAdMode()
+    }
+  },
+  // 弹框关闭
+  home_popupClose() {
+    this.home_taggleDiaglo(false)
+  },
+  // 弹框确认
+  home_popupConfirm() {
+    this.home_popupClose()
+  },
+
+  // custom广告 回调事件
+  home_customAdCallback(evt) {
+    console.log(evt)
+    const evtType = evt.detail.type
+    if (evtType === 'click') {
+      console.error('广告点击 点击回调')
+      globalData.ClickTopLimit++
+      if ( globalData.ClickTopLimit >= globalData.configInfo.ClickTopLimit) {
+        // 触发上限
+        this.endAdMode()
+      }
+      this.showDiaIma(false, true)
+    }
+    if (evtType === 'show') {
+      console.error('广告曝光 回调')
+      globalData.DisplayTopLimit++
+      if ( globalData.DisplayTopLimit >= globalData.configInfo.DisplayTopLimit) {
+        // 触发上限
+        this.endAdMode()
+      }
+    }
+    if ( evtType === 'close') {
+      console.error('广告点击 关闭回调')
+      this.showDiaIma(false, true)
+    }
+    // 显示时出错
+    if (evt.detail.type === 'error') {
+    }
+  },
+  // 阻隔点击冒泡事件
+  home_stopPropagation(evt) {
+    evt && evt.stopPropagation()
+  },
+  // 跳转广告页
+  home_setNeedOpen: function(){
+  },
+  // 协议弹框
+  home_agreementDia: function() {
+    console.log('invoke home_agreementDia')
+    let that = this
+    storage.get({
+      key: 'privacyAgreementFlag',
+      success: function(data) {
+        console.log('handling success privacyAgreementFlag', data)
+        that.privacyAgreementFlag = data || '1'
+        console.log(that.privacyAgreementFlag)
+        if (that.privacyAgreementFlag !== '2') {
+          that.$child('popupCenter').show()
+        }
+      },
+      fail: function(data, code) {
+        console.log(`handling fail privacyAgreementFlag data=${data}, code = ${code}`)
+      }
+    })
+  },
+  // 同意协议
+  home_confirm: function() {
+    let that = this
+    storage.set({
+      key: 'privacyAgreementFlag',
+      value: '2',
+      success: function(data) {
+        console.log('handling success privacyAgreementFlag', data)
+        that.$child('popupCenter').hide()
+      },
+      fail: function(data, code) {
+        console.log(`handling fail, code = ${code}`)
+      }
+    })
+  },
+  // 获取设备信息
+  home_getDeviceInfo: function() {
+    let that = this
+    device.getInfo({
+      success: function(ret) {
+        console.log(`handling success， deviceProfile = ${ret}`)
+        that.deviceProfile = ret
+      }
+    })
+  },
+  // 退出应用
+  home_back() {
+    router.back()
+  },
+  home_goTo: function(type) {
+    router.push({
+        uri: '/subPKG/agreement',
+        params: {
+          type,
+        }
+    })
+  },
+  home_showDebugInfo() {
+    if (this.$app.$def.global_debug) {
+      const logs = JSON.stringify(this.$app.$def)
+      prompt.showDialog({
+        title: 'debug开启,logs',
+        message: `${logs}`
+      })
+    }
+  },
+  home_reportConfirm(evt) {
+    if (this.phone.length !== 11) {
+      prompt.showToast({
+        message: '请输入正确的手机号！'
+      })
+      return
+    }
+    this.$child('reportPopup').hide()
+    this.$app.$def.reportFlag = true
+  },
+  home_reportShow(evt) {
+    this.$child('reportPopup').show()
+    evt && evt.stopPropagation()
+  },
+  home_updateValue: function(e) {
+    this.phone = e.detail.target.attr.value
+  }
+}
+</script>
+<style lang="less">
+@import '../../assets/styles/index.less';
+.page {
+  flex-direction: column;
+  align-items: center; 
+  justify-content: center;
+  background: linear-gradient(to bottom, #6a85b6, #bac8e0);
+  height: 100%;
+  text {
+    color: #333;
+  }
+  .content {
+    display: flex;
+    justify-content: flex-start;
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 0;
+    /* height: calc(100% - 110px); */
+    height: 200px;
+    /* overflow: auto; */
+    .location-box {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      margin: 24px 20px 20px 20px;
+      image {
+        width: 30px;
+        margin-right: 10px;
+      }
+    }
+    .home-device-box {
+      /* flex-grow: 0; */
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      margin-top: 20px;
+      margin-bottom: 30px;
+      padding: 30px 20px;
+      width: 100%;
+      background-color: #fff;
+      border-radius: 20px;
+      .title {
+        color: #333;
+        font-size: 30px;
+        font-weight: 600;
+      }
+      .home-top-box {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        image {
+          width: 100px;
+        }
+        .home-top-right {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          .home-brand {
+            font-size: 50px;
+            font-weight: 600;
+          }
+          .home-os-type {
+            color: #999;
+          }
+        }
+      }
+      .home-bottom-box {
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        margin-top: 40px;
+        .home-item {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          align-items: center;
+          /* height: 80px; */
+          .home-item-label {
+            color: #999;
+          }
+          .home-item-value {
+            font-weight: 500;
+          }
+          image {
+            width: 100px;
+            height: 100px;
+          }
+        }
+      }
+      .home-list-box {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        /* .border-b {
+          border-bottom: 1px solid #10B2D4;
+        } */
+        .home-list-item {
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 20px;
+          .home-item-time {
+            width: 33%;
+            flex-shrink: 0;
+          }
+          .home-middle {
+            display: flex;
+            justify-content: flex-start;
+            flex-grow: 1;
+            /* padding-left: 100px; */
+            /* width: 100px; */
+          }
+          .home-item-temp {
+            flex-shrink: 0;
+          }
+          image {
+            width: 30px;
+            height: 30px;
+          }
+        }
+      }
+    }
+    .native-box {
+      height: 700px;
+      /* 没有效果，必须设置高度 */
+      flex-grow: 1;
+    }
+  }
+  .header-text {
+    width: 100%;
+    text-align: center;
+    font-size: 36px;
+    font-weight: bold;
+  }
+  .default-box {
+    padding: 20px;
+    span {
+      color: #999;
+    }
+    .green {
+      color: @brand;
+    }
+  }
+}
+.bg-btn-img {
+  /* position: absolute;
+  bottom: 0;
+  left: 0; */
+  width: 100%;
+  background-color: #ffffff;
+}
+.menu-img {
+  position: absolute;
+  top: 60px;
+  right: 20px;;
+  width: 140px;
+}
+.bg-img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.report-box {
+  position: absolute;
+  bottom: 300px;
+  right: 0;
+  width: 40px;
+  color: #333;
+  font-size: 18px;
+  text-align: center;
+  height: 80px;
+  border-radius: 10px;
+  background-color: #e6da32;
+}
+.home-popup-wrapper {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  /* z-index: -1; */
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  .home-popup {
+    width: 80%;
+    /* position: relative; */
+    flex-direction: column;
+    align-items: center;
+    animation-duration: 200ms;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+    border-radius: 30px;
+    /* padding: 40px 30px; */
+    color: #333333;
+    background-color: #ffffff;
+    .top-box {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      .header {
+        flex-shrink: 0;
+        width: 100%;
+        font-size: 40px;
+        font-weight: bold;
+        text-align: center;
+      }
+      .content {
+        flex-grow: 1;
+        width: 100%;
+        font-size: 24px;
+        color: #666666;
+        text-align: center;
+      }
+    }
+    .home-close-img {
+      position: absolute;
+      top: -50px;
+      right: -50px;
+      width: 48px;
+      height: 48px;
+    }
+    .home-popup-img {
+      width: 100%;
+      border-radius: 30px;
+    }
+  }
+}
+.home-ad-wrap { 
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  /* height: 300px; */
+  top: 0;
+  /* bottom: 0; */
+  left: 0;
+  /* right: 0; */
+}
+.home-footer-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  .home-btn {
+    width: 200px;
+    height: 58px;
+    border-radius: 48px;
+    text-align: center;
+  }
+  .home-btn-cancel {
+    background-color: rgb(226, 225, 225);
+    color: #333;
+  }
+  .home-btn-confirm {
+    background-color: #47e352;
+    color: #ffffff;
+  }
+  .home-btn-bg-red {
+    background-color: #fa0101;
+  }
+}
+.home-group-box {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    .item {
+      width: 100%;
+      flex-grow: 1;
+      .tip {
+        position: absolute;
+        top: 0;
+        left: 0;
+        font-size: 32px;
+        color: #a52a2a;
+      }
+      .home-color-yellow {
+        color: #ffff00;
+      }
+    }
+    .home-h300 {
+      height: 300px;
+      flex-grow: 0;
+    }
+    .home-repeat-box {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      .item {
+        position: static;
+        width: 50%;
+      }
+    }
+  }
+.weather-today-card {
+  background: #fff;
+  border-radius: 20px;
+  margin: 20px 0;
+  padding: 24px;
+  box-shadow: 0 2px 8px #eee;
+}
+.weather-today-main {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.weather-today-icon {
+  width: 80px;
+  height: 80px;
+  margin-right: 24px;
+}
+.weather-today-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.weather-today-temp {
+  font-size: 48px;
+  font-weight: bold;
+  color: #333;
+}
+.weather-today-type {
+  font-size: 24px;
+  color: #666;
+}
+.weather-today-extra {
+  display: flex;
+  justify-content: space-between;
+}
+.weather-today-extra-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+.weather-today-extra-item .label {
+  color: #aaa;
+  font-size: 18px;
+}
+/* 调整未来三天天气卡片和区域高度 */
+.weather-future-card {
+  background: #fff;
+  border-radius: 20px;
+  margin: 20px 0;
+  padding: 32px 0 24px 0;
+  box-shadow: 0 2px 8px #eee;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.weather-future-scroll {
+  display: flex;
+  flex-direction: row;
+  overflow-x: auto;
+  padding: 0 12px;
+  min-height: 150px;
+  align-items: center;
+}
+.weather-future-item {
+  min-width: 140px;
+  min-height: 140px;
+  background: #f7f7f7;
+  border-radius: 20px;
+  margin-right: 20px;
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px #e0e0e0;
+}
+.weather-future-date {
+  font-size: 20px;
+  color: #888;
+  margin-bottom: 8px;
+}
+.weather-future-icon {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+}
+.weather-future-type {
+  font-size: 22px;
+  color: #555;
+  margin-bottom: 4px;
+}
+.weather-future-temp {
+  font-size: 18px;
+  color: #999;
+}
+.home-location-icon {
+  margin-right: 10px;
+  vertical-align: middle;
+  width: 32px;
+  height: 32px;
+}
+.weather-recommend-card {
+  background: #fff;
+  border-radius: 20px;
+  margin: 20px 0;
+  padding: 28px 24px 24px 24px;
+  box-shadow: 0 2px 8px #eee;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 140px;
+}
+.weather-recommend-title {
+  font-size: 30px;
+  font-weight: bold;
+  color: #6a85b6;
+  margin-bottom: 18px;
+  letter-spacing: 1px;
+}
+.weather-recommend-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.weather-recommend-section {
+  font-size: 18px;
+  color: #444;
+  margin-bottom: 0;
+  padding: 10px 0 6px 0;
+  border-bottom: 1px solid #f0f0f0;
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.weather-recommend-section:last-child {
+  border-bottom: none;
+}
+.weather-recommend-label {
+  color: #6a85b6;
+  font-weight: bold;
+  margin-right: 12px;
+  min-width: 80px;
+  display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* 新增内容文本样式 */
+.weather-recommend-content-text {
+  font-size: 18px;
+  color: #444;
+}
+
+.group {
+    margin-top: auto;
+    width: 100%;
+    opacity: 0.5;
+    height: 60 * @size-factor;
+    background-color: #000000;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .progress_bg {
+    margin-top: 5 * @size-factor;
+    align-items: center; 
+    justify-content: center;
+    width: 65 * @size-factor;
+    height: 65 * @size-factor;
+  }
+
+  .circle {
+    position: absolute;
+    width: 60 * @size-factor;
+    height: 60 * @size-factor;
+  }
+
+  .tips_bg {
+    position: absolute;
+    width: 60 * @size-factor;
+    height: 40 * @size-factor;
+    opacity: 0.5;
+    background-color: #000000;
+    border-radius: 20px;
+    align-items: center; 
+    justify-content: center;
+  }
+  .tips_text {
+    color: #ffffff;
+  }
+</style>

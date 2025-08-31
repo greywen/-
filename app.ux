@@ -1,0 +1,96 @@
+<script>
+/**
+ * 应用级别的配置，供所有页面公用
+ */
+import { globalFn, globalData } from './app';
+import router from '@system.router'
+import resident from '@system.resident'
+import pkg from '@system.package'
+import device from '@system.device'
+import app from '@system.app'
+import fetch from "@system.fetch"
+
+export default {
+  data() {
+    return {
+      backTimer: null
+    }
+  },
+  async onCreate() {
+    // 先获取一些信息
+    await globalFn.getOaid()
+    await globalFn.getAndroidId()
+    const {result, reason} = await globalData.$utils.pagHasInstalled()
+    globalData.deviceProfile.installFlag = result
+  },
+  onShow() {
+    if (globalData.pullUpType !== '104') {
+      globalData.awakeTime ++
+    }
+  },
+  onHide() {
+    const self = this
+    // 上报返回后台
+    // globalData.$apis.adApi.reportact({
+    //   act: globalData.pullUpType,
+    // })
+
+    const { showAd, awakeTime, configInfo } = globalData
+    // 归因成功 + 拉起次数还有额度
+    if(showAd && awakeTime <= configInfo.ADBackTimes) {
+      if (this.backTimer) {
+        clearTimeout(this.backTimer)
+      }
+      this.backTimer = setTimeout(() => {
+        const actMap = {
+          '100': '202',// 左右退出 左右拉回
+          '101': '203',// 上滑退出 上滑拉回
+          '102': '205',// 胶囊退出 时常拉回
+          '103': '204',//菜单栏退出 菜单栏拉回
+          '104': '201', // 广告退出 广告拉回
+        }
+        const pullUpType = globalData.pullUpType
+        // globalData.$apis.adApi.reportact({
+        //   act: actMap[pullUpType] || '203', // 没有默认为上滑交互事件，因为这个事件无法判断出来
+        // })
+        globalData.pullUpType = '' // 重置下，避免继续沿用上拉的，因为无法监听
+      }, 0)
+    }
+  },
+  onDestroy() {
+  },
+  // 暴露给所有页面，在页面中通过：this.$app.$def.method1()访问
+  residentStart() {
+    console.info('后台常驻')
+    // manifest.json 中声明了后台运行接口
+    // 2 快应用调用 Resident 接口启动了后台运行模式
+    // 3 当前至少有一个（已在 manifest.json 中声明的）后台运行接口正在运行
+    // 启动后台运行模式
+    // resident.start({
+    //   desc: 'play'
+    // })
+  },
+  interactionType: 0, // 0:无 1:浏览类 2:下载类 3:浏览器(下载中间⻚广告) 4:打开应用首⻚ 5:打开应用详情⻚
+  // 暴露给所有页面，在页面中通过：this.$app.$def.data1访问
+  configData: {
+    catchCount: 1000, // 默认可以拉100次
+    catchStatus: "0",
+    catchType: "",
+    showAds: false,
+    pullUpTime: 0 // 默认1秒
+  },
+  appInfo: {},
+  androidId: '',
+  oaid: '',
+  global_debug: false,
+  adSource: '', // 应用
+  adPlatform: '', // 广告来源
+  planId: '', // 计划id
+  aDIsSuc: [false, false], // 两个广告的加载状态 默认都失败
+
+
+  // 新的逻辑
+  reportFlag: false, // 是否投诉了
+  awakeTime: 0, // 拉起次数
+}
+</script>
